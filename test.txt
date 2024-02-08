@@ -1953,7 +1953,7 @@ BBCNews,https://utulsa.streamguys1.com/KWGSHD3-MP3
 TimesRadio,http://timesradio.wireless.radio/stream
 NewsRadioUK,http://playoutonestreaming.com:8008/stream
 MSNBCRadio,http://peridot.streamguys.com:7850/live
-#EXTM3U,全国风景总览,https://gcalic.v.myalicdn.com/gc/wgw05_1/index.m3u8?contentid=2820180516001
+全国风景总览,https://gcalic.v.myalicdn.com/gc/wgw05_1/index.m3u8?contentid=2820180516001
 黟县宏村南湖,https://gcalic.v.myalicdn.com/gc/yxhcnh_1/index.m3u8?contentid=2820180516001
 黟县西递牌坊,https://gcalic.v.myalicdn.com/gc/yxxdpf_1/index.m3u8?contentid=2820180516001
 黟县西递半山亭俯瞰,https://gcalic.v.myalicdn.com/gc/yxxdbst_1/index.m3u8?contentid=2820180516001
