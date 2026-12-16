@@ -10,7 +10,6 @@
 #include <vector>
 #include "src/Audio.h"
 #include "available_stations.h"
-#include "oled_glyphs.h"
 
 // ESP32-S3 Xiaozhi board pinout
 #define I2S_BCLK  15
@@ -57,52 +56,9 @@ static U8G2_SSD1306_128X32_UNIVISION_F_HW_I2C panelSSD1306_32(
 unsigned long lastDraw = 0;
 int scrollOffset = 0;
 int nameWidth = 0;
-unsigned long scrollPauseUntil = 0;
 
 void playChannel(int idx);  // forward declaration (used by saveEnabled)
 void drawDisplay();
-
-static uint8_t utf8Len(uint8_t c);
-static uint16_t utf8Codepoint(const String &ch);
-
-// OLED_GLYPH_* is generated from every character in AvailableList.m3u8, so
-// Chinese names are always drawn with the correct 20px glyph at one size.
-static int glyphIndex(uint16_t cp) {
-  for (int i = 0; i < OLED_GLYPH_COUNT; i++) {
-    if (OLED_GLYPH_CPS[i] == cp) return i;
-  }
-  return -1;
-}
-
-static int glyphStringWidth(const String &text, int &count) {
-  int w = 0;
-  count = 0;
-  for (int i = 0; i < text.length();) {
-    uint8_t len = utf8Len((uint8_t)text[i]);
-    String ch = text.substring(i, i + len);
-    int gi = glyphIndex(utf8Codepoint(ch));
-    if (gi < 0) gi = glyphIndex('?');
-    if (gi >= 0) w += OLED_GLYPH_ADV[gi];
-    count++;
-    i += len;
-  }
-  return w;
-}
-
-static void drawGlyphString(const String &text, int x, int y) {
-  for (int i = 0; i < text.length();) {
-    uint8_t len = utf8Len((uint8_t)text[i]);
-    String ch = text.substring(i, i + len);
-    int gi = glyphIndex(utf8Codepoint(ch));
-    if (gi < 0) gi = glyphIndex('?');
-    if (gi >= 0) {
-      // U8g2 drawBitmap takes the byte count per row, not the pixel width.
-      oled->drawBitmap(x, y, OLED_GLYPH_ROW_BYTES, OLED_GLYPH_H, OLED_GLYPH_BITS[gi]);
-      x += OLED_GLYPH_ADV[gi];
-    }
-    i += len;
-  }
-}
 
 void audioInfo(Audio::msg_t m) {
   if (m.msg != nullptr && m.msg[0] != '\0') {
@@ -123,19 +79,6 @@ static uint8_t utf8Len(uint8_t c) {
   if ((c & 0xE0) == 0xC0) return 2;
   if ((c & 0xF0) == 0xE0) return 3;
   return 4;
-}
-
-// Decode the first UTF-8 character in ch into its Unicode code point.
-static uint16_t utf8Codepoint(const String &ch) {
-  if (ch.length() == 0) return 0;
-  uint8_t c0 = (uint8_t)ch[0];
-  if (c0 < 0x80) return c0;
-  if (ch.length() >= 2 && (c0 & 0xE0) == 0xC0)
-    return (uint16_t)(((c0 & 0x1F) << 6) | ((uint8_t)ch[1] & 0x3F));
-  if (ch.length() >= 3 && (c0 & 0xF0) == 0xE0)
-    return (uint16_t)(((c0 & 0x0F) << 12) | (((uint8_t)ch[1] & 0x3F) << 6) |
-                      ((uint8_t)ch[2] & 0x3F));
-  return 0xFFFD;  // characters outside the BMP are not in these fonts
 }
 
 static void drawWrapped(const String &text, int y, int maxWidth, int lineHeight, int maxLines) {
@@ -194,14 +137,48 @@ void drawDisplay() {
   String name = (currentChannel >= 0 && currentChannel < (int)stationNames.size())
                 ? stationNames[currentChannel] : String("No station");
 
-  // Every glyph comes from oled_glyphs.h: one consistent 20px size, correct
-  // Chinese shapes, horizontal scrolling for long names.
-  int charCount = 0;
-  nameWidth = glyphStringWidth(name, charCount);
-  int y = (oledHeight - OLED_GLYPH_H) / 2;
-  int x0 = nameWidth <= 128 ? (128 - nameWidth) / 2 : -scrollOffset;
-  drawGlyphString(name, x0, y);
-  if (nameWidth > 128) drawGlyphString(name, x0 + nameWidth + 8, y);
+  // Name only. Mix a large ASCII font (CCTV/digits) with a full GB2312
+  // Chinese font so station names render completely instead of as boxes.
+  // This board has a physically 128x32 panel, so use the full 32px height.
+  if (oledHeight >= 64) {
+    int x = 0, lineY = 42;
+    for (int i = 0; i < name.length();) {
+      uint8_t len = utf8Len((uint8_t)name[i]);
+      String ch = name.substring(i, i + len);
+      oled->setFont(len == 1 ? u8g2_font_gb24st_t_1 : u8g2_font_wqy16_t_gb2312);
+      int w = oled->getUTF8Width(ch.c_str());
+      if (x + w > 128 && x > 0) { x = 0; lineY -= 26; }
+      oled->drawUTF8(x, lineY, ch.c_str());
+      x += w;
+      i += len;
+    }
+  } else {
+    // 128x32: one big line, scroll horizontally if the name is too long.
+    nameWidth = 0;
+    for (int i = 0; i < name.length();) {
+      uint8_t len = utf8Len((uint8_t)name[i]);
+      String ch = name.substring(i, i + len);
+      oled->setFont(u8g2_font_wqy16_t_gb2312);
+      nameWidth += oled->getUTF8Width(ch.c_str());
+      i += len;
+    }
+    int x0 = nameWidth <= 128 ? (128 - nameWidth) / 2 : -scrollOffset;
+    int x = x0;
+    for (int i = 0; i < name.length();) {
+      uint8_t len = utf8Len((uint8_t)name[i]);
+      String ch = name.substring(i, i + len);
+      oled->setFont(u8g2_font_wqy16_t_gb2312);
+      int w = oled->getUTF8Width(ch.c_str());
+      if (x >= -w && x < 128) oled->drawUTF8(x, 27, ch.c_str());
+      if (nameWidth > 128 && x + w >= 128) {
+        // wrap-around copy so scrolling is seamless
+        if (x - nameWidth - 8 >= -w && x - nameWidth - 8 < 128)
+          oled->drawUTF8(x - nameWidth - 8, 27, ch.c_str());
+      }
+      x += w;
+      i += len;
+    }
+  }
   oled->sendBuffer();
 }
 
@@ -350,8 +327,6 @@ void playChannel(int idx) {
                 stationNames[idx].c_str());
   Serial.printf("URL: %s\n", stationUrls[idx].c_str());
   audio.connecttohost(stationUrls[idx].c_str());
-  scrollOffset = 0;
-  scrollPauseUntil = millis() + 1500;  // show the beginning of the name first
   drawDisplay();
 }
 
@@ -521,7 +496,7 @@ void loop() {
   handleButtons();
   server.handleClient();
   if (oled != nullptr && oledHeight < 64 && nameWidth > 128 &&
-      millis() > scrollPauseUntil && millis() - lastDraw > 120) {
+      millis() - lastDraw > 120) {
     scrollOffset = (scrollOffset + 2) % (nameWidth + 8);
     drawDisplay();
     lastDraw = millis();
