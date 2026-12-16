@@ -9,8 +9,10 @@
 //
 // Controls (this version):
 //   * EC11 rotary encoder  A=GPIO17  B=GPIO18  push=GPIO0
-//       - rotate: previous / next enabled channel
-//       - press : play / pause
+//       - rotate: previous / next enabled channel (in volume mode: volume +-5)
+//       - short press: stop playback and enter VOLUME MODE (big 0-100 number +
+//         progress bar on the OLED); press again to leave and resume playing
+//       - long press (2.5s): Wi-Fi setup AP "RadioSetup"
 //   * External volume buttons: VOL+ = GPIO40, VOL- = GPIO39   (active low)
 //
 // The Gitee list refresh is kept but OFF by default: on this board the Gitee
@@ -72,6 +74,7 @@ int currentChannel = -1;
 bool playing = true;
 bool wifiOnline = false;   // true once station Wi-Fi is connected (audio only then)
 bool apMode = false;       // true while in AP setup mode (RadioSetup)
+bool volMode = false;      // true while the knob adjusts volume (playback paused)
 uint8_t volume = 50;
 bool refreshedAtBoot = false;
 
@@ -198,9 +201,40 @@ static void initDisplay() {
   drawDisplay();
 }
 
+// Volume screen: huge 0-100 number (logisoso digits) + progress bar below.
+// Digit metrics were verified from the U8g2 font data: logisoso26_tn digits are
+// 26 px tall and sit on baseline y=26 (rows 0..25); logisoso50_tn digits are
+// 50 px tall and sit on baseline y=50 (rows 0..49).
+static void drawVolumeScreen() {
+  if (oled == nullptr) return;
+  nameWidth = 0;
+  char buf[8];
+  snprintf(buf, sizeof(buf), "%u", (unsigned)volume);
+  if (oledHeight >= 64) {
+    oled->setFont(u8g2_font_logisoso50_tn);
+    int w = oled->getUTF8Width(buf);
+    oled->drawUTF8((128 - w) / 2, 50, buf);
+    oled->drawFrame(0, 56, 128, 8);                 // rows 56..63
+    int fill = (int)volume * 126 / 100;
+    if (fill > 0) oled->drawBox(1, 57, fill, 6);    // inner rows 57..62
+  } else {
+    oled->setFont(u8g2_font_logisoso26_tn);
+    int w = oled->getUTF8Width(buf);
+    oled->drawUTF8((128 - w) / 2, 26, buf);
+    oled->drawFrame(0, 28, 128, 4);                 // rows 28..31
+    int fill = (int)volume * 126 / 100;
+    if (fill > 0) oled->drawBox(1, 29, fill, 2);    // inner rows 29..30
+  }
+  oled->sendBuffer();
+}
+
 void drawDisplay() {
   if (oled == nullptr) return;
   oled->clearBuffer();
+  if (volMode) {
+    drawVolumeScreen();
+    return;
+  }
   String name;
   if (tempMsg.length() > 0) name = tempMsg;
   else if (alertMsg.length() > 0) name = alertMsg;
@@ -389,6 +423,7 @@ static void saveEnabled() {
 void playChannel(int idx) {
   if (idx < 0 || idx >= (int)stationUrls.size()) return;
   if ((int)enabledMask.length() == (int)stationUrls.size() && enabledMask[idx] != '1') return;
+  volMode = false;                      // any channel start leaves volume mode
   currentChannel = idx;
   prefs.putInt("curCh", idx);           // resume after reboot / power loss
   prefs.putString("curChSig", enabledSig);
@@ -424,13 +459,47 @@ static void stepChannel(int dir) {
   playChannel(activeList[pos]);
 }
 
-static void togglePlay() {
-  playing = !playing;
-  if (wifiOnline) audio.pauseResume();
-  digitalWrite(LED_PIN, playing ? HIGH : LOW);
-  Serial.println(playing ? "PLAY" : "PAUSE");
-  if (playing) clearTemp();
-  else showTemp("已暂停", 1500);
+// Shared volume setter: encoder in volume mode and the two volume buttons.
+static void applyVolume(int v) {
+  if (v < 0) v = 0;
+  if (v > 100) v = 100;
+  if ((uint8_t)v == volume) return;
+  volume = (uint8_t)v;
+  audio.setVolume(volume);
+  prefs.putUChar("vol", volume);
+  Serial.printf("Volume %u\n", volume);
+  if (volMode) drawDisplay();                        // big number + bar refresh
+  else showTemp("音量 " + String((int)volume), 1200); // brief feedback while playing
+}
+
+// EC11 short press: stop playback and switch the knob to volume adjustment.
+static void enterVolumeMode() {
+  volMode = true;
+  if (playing && wifiOnline) audio.pauseResume();   // pause the stream output
+  playing = false;
+  digitalWrite(LED_PIN, LOW);
+  tempMsg = "";
+  scrollOffset = 0;
+  lastDraw = millis();
+  Serial.printf("VOLUME MODE (vol %u)\n", volume);
+  drawDisplay();
+}
+
+// EC11 short press again: leave volume mode and resume playing the station.
+static void exitVolumeMode() {
+  volMode = false;
+  scrollOffset = 0;
+  lastDraw = millis();
+  Serial.printf("EXIT VOLUME MODE (vol %u)\n", volume);
+  if (wifiOnline && currentChannel >= 0) {
+    // Fresh connect instead of pauseResume(): a paused live stream may be
+    // stale after a while, a clean connecttohost() always resumes reliably.
+    playChannel(currentChannel);
+  } else {
+    playing = true;
+    digitalWrite(LED_PIN, HIGH);
+    drawDisplay();
+  }
 }
 
 // ------------------------------------------------------------- web page ------
@@ -528,14 +597,15 @@ static int8_t encoderReadDetent(int &lastDetent) {
 void handleInput() {
   unsigned long now = millis();
 
-  // EC11 rotation: prev / next station (one event per detent)
+  // EC11 rotation: volume in volume mode, otherwise prev / next station
   static int lastDetent = 0;
   int8_t turn = encoderReadDetent(lastDetent);
   if (turn != 0) {
-    stepChannel(turn);
+    if (volMode) applyVolume((int)volume + turn * 5);
+    else stepChannel(turn);
   }
 
-  // EC11 push = play / pause (short press); long press (2.5s) = wifi portal
+  // EC11 short press = enter/exit volume mode; long press (2.5s) = wifi portal
   static unsigned long btnDownAt = 0;
   static bool btnWasDown = false;
   static bool btnLongFired = false;
@@ -550,8 +620,8 @@ void handleInput() {
     startWifiPortal();
   }
   if (!btnDown && btnWasDown && !btnLongFired && now - btnDownAt > 40) {
-    togglePlay();
-    drawDisplay();
+    if (volMode) exitVolumeMode();
+    else enterVolumeMode();
   }
   btnWasDown = btnDown;
 
@@ -565,21 +635,13 @@ void handleInput() {
   if (upNow && !upWas) {
     if (now - lastBtn > 60) {
       lastBtn = now;
-      volume = volume + 5 > 100 ? 100 : volume + 5;
-      audio.setVolume(volume);
-      prefs.putUChar("vol", volume);
-      Serial.printf("Volume %u\n", volume);
-      drawDisplay();
+      applyVolume((int)volume + 5);
     }
   }
   if (downNow && !downWas) {
     if (now - lastBtn > 60) {
       lastBtn = now;
-      volume = volume < 5 ? 0 : volume - 5;
-      audio.setVolume(volume);
-      prefs.putUChar("vol", volume);
-      Serial.printf("Volume %u\n", volume);
-      drawDisplay();
+      applyVolume((int)volume - 5);
     }
   }
   upWas = upNow;
@@ -595,6 +657,8 @@ void startWifiPortal() {
   WiFi.softAP(WIFI_PORTAL_SSID);
   apMode = true;
   wifiOnline = false;
+  volMode = false;
+  playing = false;
   tempMsg = "";
   Serial.printf("AP: %s -> http://%s\n", WIFI_PORTAL_SSID,
                 WiFi.softAPIP().toString().c_str());
