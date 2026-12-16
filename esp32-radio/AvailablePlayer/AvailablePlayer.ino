@@ -108,7 +108,14 @@ static void refreshListFromGitee() {
   WiFiClientSecure client;
   client.setInsecure();
   HTTPClient http;
-  http.setFollowRedirects(HTTPC_FORCE_FOLLOW_REDIRECTS);
+  // Gitee raw answers with a 302 to raw.giteeusercontent.com. Follow it
+  // manually so the TLS client is re-opened for the new host; automatic
+  // redirect handling reuses the old connection and gets a 404 here.
+  http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
+  http.setReuse(false);
+  http.setUserAgent("Mozilla/5.0");
+  static const char *headerKeys[] = {"Location"};
+  http.collectHeaders(headerKeys, 1);
   http.setConnectTimeout(8000);
   http.setTimeout(12000);
   if (!http.begin(client, LIST_URL)) {
@@ -116,6 +123,17 @@ static void refreshListFromGitee() {
     return;
   }
   int code = http.GET();
+  if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+    String location = http.header("Location");
+    http.end();
+    Serial.printf("Boot list check: redirect %d -> %s\n", code,
+                  location.substring(0, 70).c_str());
+    if (location.length() == 0 || !http.begin(client, location)) {
+      Serial.println("Boot list check: redirect failed, using embedded list");
+      return;
+    }
+    code = http.GET();
+  }
   if (code != 200) {
     Serial.printf("Boot list check: HTTP %d, using embedded list\n", code);
     http.end();
