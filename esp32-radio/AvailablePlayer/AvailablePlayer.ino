@@ -5,6 +5,7 @@
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 #include <Wire.h>
+#define U8G2_USE_LARGE_FONTS
 #include <U8g2lib.h>
 #include <vector>
 #include "src/Audio.h"
@@ -134,13 +135,23 @@ void drawDisplay() {
   String name = (currentChannel >= 0 && currentChannel < (int)stationNames.size())
                 ? stationNames[currentChannel] : String("No station");
 
-  // Name only, large 24px Chinese font (~3x the earlier 9px), centered.
+  // Name only. Mix a large ASCII font (CCTV/digits) with a full GB2312
+  // Chinese font so station names render completely instead of as boxes.
   if (oledHeight >= 64) {
-    oled->setFont(u8g2_font_gb24st_t_1);
-    drawWrapped(name, 28, 124, 26, 2);
+    int x = 0, y = 42;
+    for (int i = 0; i < name.length();) {
+      uint8_t len = utf8Len((uint8_t)name[i]);
+      String ch = name.substring(i, i + len);
+      oled->setFont(len == 1 ? u8g2_font_gb24st_t_1 : u8g2_font_wqy16_t_gb2312);
+      int w = oled->getUTF8Width(ch.c_str());
+      if (x + w > 124 && x > 0) { x = 0; y -= 26; }
+      oled->drawUTF8(x, y, ch.c_str());
+      x += w;
+      i += len;
+    }
   } else {
     oled->setFont(u8g2_font_wqy12_t_gb2312);
-    drawWrapped(name, 19, 124, 13, 1);
+    drawWrapped(name, 20, 124, 13, 1);
   }
   oled->sendBuffer();
 }
