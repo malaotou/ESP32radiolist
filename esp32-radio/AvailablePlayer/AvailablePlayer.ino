@@ -56,6 +56,7 @@ static U8G2_SSD1306_128X32_UNIVISION_F_HW_I2C panelSSD1306_32(
 unsigned long lastDraw = 0;
 int scrollOffset = 0;
 int nameWidth = 0;
+unsigned long scrollPauseUntil = 0;
 
 void playChannel(int idx);  // forward declaration (used by saveEnabled)
 void drawDisplay();
@@ -158,7 +159,18 @@ void drawDisplay() {
     for (int i = 0; i < name.length();) {
       uint8_t len = utf8Len((uint8_t)name[i]);
       String ch = name.substring(i, i + len);
-      oled->setFont(u8g2_font_wqy16_t_gb2312);
+      if (len == 1) {
+        oled->setFont(u8g2_font_gb24st_t_1);
+      } else {
+        const uint8_t *fonts[] = {u8g2_font_gb24st_t_1, u8g2_font_gb24st_t_2,
+                                  u8g2_font_gb24st_t_3};
+        oled->setFont(u8g2_font_wqy16_t_gb2312);
+        for (const uint8_t *f : fonts) {
+          oled->setFont(f);
+          if (oled->getUTF8Width(ch.c_str()) > 0) break;
+          oled->setFont(u8g2_font_wqy16_t_gb2312);
+        }
+      }
       nameWidth += oled->getUTF8Width(ch.c_str());
       i += len;
     }
@@ -167,7 +179,18 @@ void drawDisplay() {
     for (int i = 0; i < name.length();) {
       uint8_t len = utf8Len((uint8_t)name[i]);
       String ch = name.substring(i, i + len);
-      oled->setFont(u8g2_font_wqy16_t_gb2312);
+      if (len == 1) {
+        oled->setFont(u8g2_font_gb24st_t_1);
+      } else {
+        const uint8_t *fonts[] = {u8g2_font_gb24st_t_1, u8g2_font_gb24st_t_2,
+                                  u8g2_font_gb24st_t_3};
+        oled->setFont(u8g2_font_wqy16_t_gb2312);
+        for (const uint8_t *f : fonts) {
+          oled->setFont(f);
+          if (oled->getUTF8Width(ch.c_str()) > 0) break;
+          oled->setFont(u8g2_font_wqy16_t_gb2312);
+        }
+      }
       int w = oled->getUTF8Width(ch.c_str());
       if (x >= -w && x < 128) oled->drawUTF8(x, 27, ch.c_str());
       if (nameWidth > 128 && x + w >= 128) {
@@ -327,6 +350,8 @@ void playChannel(int idx) {
                 stationNames[idx].c_str());
   Serial.printf("URL: %s\n", stationUrls[idx].c_str());
   audio.connecttohost(stationUrls[idx].c_str());
+  scrollOffset = 0;
+  scrollPauseUntil = millis() + 1500;  // show the beginning of the name first
   drawDisplay();
 }
 
@@ -496,7 +521,7 @@ void loop() {
   handleButtons();
   server.handleClient();
   if (oled != nullptr && oledHeight < 64 && nameWidth > 128 &&
-      millis() - lastDraw > 120) {
+      millis() > scrollPauseUntil && millis() - lastDraw > 120) {
     scrollOffset = (scrollOffset + 2) % (nameWidth + 8);
     drawDisplay();
     lastDraw = millis();
