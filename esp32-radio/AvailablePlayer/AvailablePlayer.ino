@@ -54,6 +54,8 @@ static U8G2_SH1106_128X64_NONAME_F_HW_I2C panelSH1106_64(
 static U8G2_SSD1306_128X32_UNIVISION_F_HW_I2C panelSSD1306_32(
     U8G2_R0, U8X8_PIN_NONE, OLED_SCL, OLED_SDA);
 unsigned long lastDraw = 0;
+int scrollOffset = 0;
+int nameWidth = 0;
 
 void playChannel(int idx);  // forward declaration (used by saveEnabled)
 void drawDisplay();
@@ -105,7 +107,7 @@ static void initDisplay() {
   Wire.begin(OLED_SDA, OLED_SCL);
   // 0=SSD1306 128x64, 1=SH1106 128x64, 2=SSD1306 128x32
   // Photo confirms a 128x64 panel; R0 keeps text upright on this mounting.
-  int panel = prefs.getInt("oledPanel", 0);
+  int panel = prefs.getInt("oledPanelV2", 2);
   bool ok = false;
   if (panel == 0) ok = panelSSD1306_64.begin();
   else if (panel == 1) ok = panelSH1106_64.begin();
@@ -137,21 +139,45 @@ void drawDisplay() {
 
   // Name only. Mix a large ASCII font (CCTV/digits) with a full GB2312
   // Chinese font so station names render completely instead of as boxes.
+  // This board has a physically 128x32 panel, so use the full 32px height.
   if (oledHeight >= 64) {
-    int x = 0, y = 42;
+    int x = 0, lineY = 42;
     for (int i = 0; i < name.length();) {
       uint8_t len = utf8Len((uint8_t)name[i]);
       String ch = name.substring(i, i + len);
       oled->setFont(len == 1 ? u8g2_font_gb24st_t_1 : u8g2_font_wqy16_t_gb2312);
       int w = oled->getUTF8Width(ch.c_str());
-      if (x + w > 124 && x > 0) { x = 0; y -= 26; }
-      oled->drawUTF8(x, y, ch.c_str());
+      if (x + w > 128 && x > 0) { x = 0; lineY -= 26; }
+      oled->drawUTF8(x, lineY, ch.c_str());
       x += w;
       i += len;
     }
   } else {
-    oled->setFont(u8g2_font_wqy12_t_gb2312);
-    drawWrapped(name, 20, 124, 13, 1);
+    // 128x32: one big line, scroll horizontally if the name is too long.
+    nameWidth = 0;
+    for (int i = 0; i < name.length();) {
+      uint8_t len = utf8Len((uint8_t)name[i]);
+      String ch = name.substring(i, i + len);
+      oled->setFont(len == 1 ? u8g2_font_fub20_tf : u8g2_font_wqy16_t_gb2312);
+      nameWidth += oled->getUTF8Width(ch.c_str());
+      i += len;
+    }
+    int x0 = nameWidth <= 128 ? (128 - nameWidth) / 2 : -scrollOffset;
+    int x = x0;
+    for (int i = 0; i < name.length();) {
+      uint8_t len = utf8Len((uint8_t)name[i]);
+      String ch = name.substring(i, i + len);
+      oled->setFont(len == 1 ? u8g2_font_fub20_tf : u8g2_font_wqy16_t_gb2312);
+      int w = oled->getUTF8Width(ch.c_str());
+      if (x >= -w && x < 128) oled->drawUTF8(x, 27, ch.c_str());
+      if (nameWidth > 128 && x + w >= 128) {
+        // wrap-around copy so scrolling is seamless
+        if (x - nameWidth - 8 >= -w && x - nameWidth - 8 < 128)
+          oled->drawUTF8(x - nameWidth - 8, 27, ch.c_str());
+      }
+      x += w;
+      i += len;
+    }
   }
   oled->sendBuffer();
 }
@@ -306,7 +332,7 @@ void playChannel(int idx) {
 
 void handleRoot() {
   if (server.hasArg("panel")) {
-    prefs.putInt("oledPanel", server.arg("panel").toInt());
+    prefs.putInt("oledPanelV2", server.arg("panel").toInt());
     server.send(200, "text/html; charset=utf-8", "<h2>OLED panel saved, rebooting...</h2>");
     delay(500);
     ESP.restart();
@@ -469,8 +495,14 @@ void loop() {
   audio.loop();
   handleButtons();
   server.handleClient();
-  if (millis() - lastDraw > 2000) {
+  if (oled != nullptr && oledHeight < 64 && nameWidth > 128 &&
+      millis() - lastDraw > 120) {
+    scrollOffset = (scrollOffset + 2) % (nameWidth + 8);
+    drawDisplay();
     lastDraw = millis();
+  } else if (millis() - lastDraw > 2000) {
+    lastDraw = millis();
+    scrollOffset = 0;
     drawDisplay();
   }
 }
