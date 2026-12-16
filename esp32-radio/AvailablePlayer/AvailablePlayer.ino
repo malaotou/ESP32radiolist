@@ -47,11 +47,11 @@ bool refreshedAtBoot = false;
 U8G2 *oled = nullptr;
 int oledHeight = 64;
 static U8G2_SSD1306_128X64_NONAME_F_HW_I2C panelSSD1306_64(
-    U8G2_R2, U8X8_PIN_NONE, OLED_SCL, OLED_SDA);
+    U8G2_R0, U8X8_PIN_NONE, OLED_SCL, OLED_SDA);
 static U8G2_SH1106_128X64_NONAME_F_HW_I2C panelSH1106_64(
-    U8G2_R2, U8X8_PIN_NONE, OLED_SCL, OLED_SDA);
+    U8G2_R0, U8X8_PIN_NONE, OLED_SCL, OLED_SDA);
 static U8G2_SSD1306_128X32_UNIVISION_F_HW_I2C panelSSD1306_32(
-    U8G2_R2, U8X8_PIN_NONE, OLED_SCL, OLED_SDA);
+    U8G2_R0, U8X8_PIN_NONE, OLED_SCL, OLED_SDA);
 unsigned long lastDraw = 0;
 
 void playChannel(int idx);  // forward declaration (used by saveEnabled)
@@ -92,7 +92,9 @@ static void drawWrapped(const String &text, int y, int maxWidth, int lineHeight,
       next += len;
     }
     if (buf.length() == 0) break;
-    oled->drawUTF8(0, y + line * lineHeight, buf.c_str());
+    int w = oled->getUTF8Width(buf.c_str());
+    int px = w < 128 ? (128 - w) / 2 : 0;
+    oled->drawUTF8(px, y + line * lineHeight, buf.c_str());
     pos = next;
     line++;
   }
@@ -100,16 +102,18 @@ static void drawWrapped(const String &text, int y, int maxWidth, int lineHeight,
 
 static void initDisplay() {
   Wire.begin(OLED_SDA, OLED_SCL);
-  int panel = prefs.getInt("oledPanel", 0);  // 0=SSD1306 64, 1=SH1106 64, 2=SSD1306 32
+  // 0=SSD1306 128x64, 1=SH1106 128x64, 2=SSD1306 128x32
+  // Photo confirms a 128x64 panel; R0 keeps text upright on this mounting.
+  int panel = prefs.getInt("oledPanel", 0);
   bool ok = false;
-  if (panel == 1) ok = panelSH1106_64.begin();
-  else if (panel == 2) ok = panelSSD1306_32.begin();
-  else ok = panelSSD1306_64.begin();
+  if (panel == 0) ok = panelSSD1306_64.begin();
+  else if (panel == 1) ok = panelSH1106_64.begin();
+  else ok = panelSSD1306_32.begin();
 
   if (!ok) {  // fall back to trying the other panels
-    if (panelSSD1306_64.begin()) { panel = 0; ok = true; }
+    if (panelSSD1306_32.begin()) { panel = 2; ok = true; }
+    else if (panelSSD1306_64.begin()) { panel = 0; ok = true; }
     else if (panelSH1106_64.begin()) { panel = 1; ok = true; }
-    else if (panelSSD1306_32.begin()) { panel = 2; ok = true; }
   }
   if (!ok) {
     Serial.println("OLED: not detected on GPIO41/42");
@@ -119,6 +123,8 @@ static void initDisplay() {
   else if (panel == 2) { oled = &panelSSD1306_32; oledHeight = 32; }
   else { oled = &panelSSD1306_64; oledHeight = 64; }
   Serial.printf("OLED detected: panel=%d height=%d\n", panel, oledHeight);
+  oled->clearBuffer();
+  oled->sendBuffer();
   drawDisplay();
 }
 
@@ -127,24 +133,14 @@ void drawDisplay() {
   oled->clearBuffer();
   String name = (currentChannel >= 0 && currentChannel < (int)stationNames.size())
                 ? stationNames[currentChannel] : String("No station");
-  String group = (currentChannel >= 0 && currentChannel < (int)stationGroups.size())
-                 ? stationGroups[currentChannel] : String("");
 
+  // Name only, large 24px Chinese font (~3x the earlier 9px), centered.
   if (oledHeight >= 64) {
-    oled->setFont(u8g2_font_wqy12_t_gb2312);
-    String head = group + " #" + String(currentChannel) + (playing ? "  PLAY" : "  PAUSE");
-    oled->drawUTF8(0, 11, head.c_str());
-    drawWrapped(name, 25, 124, 14, 2);
-    oled->setFont(u8g2_font_6x10_tf);
-    oled->drawUTF8(0, 52, ("VOL " + String(volume)).c_str());
-    oled->drawFrame(36, 45, 88, 8);
-    oled->drawBox(37, 46, (uint8_t)(86 * volume / 100), 6);
+    oled->setFont(u8g2_font_gb24st_t_1);
+    drawWrapped(name, 28, 124, 26, 2);
   } else {
     oled->setFont(u8g2_font_wqy12_t_gb2312);
-    drawWrapped(name, 12, 124, 12, 1);
-    oled->setFont(u8g2_font_6x10_tf);
-    oled->drawUTF8(0, 26, ("VOL " + String(volume) + (playing ? "  >" : "  ||")).c_str());
-    oled->drawBox(60, 20, (uint8_t)(60 * volume / 100), 4);
+    drawWrapped(name, 19, 124, 13, 1);
   }
   oled->sendBuffer();
 }
