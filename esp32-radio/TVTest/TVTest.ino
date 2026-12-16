@@ -2,6 +2,7 @@
 #include <WiFi.h>
 #include <WebServer.h>
 #include <Preferences.h>
+#include <vector>
 #include "src/Audio.h"
 #include "tv_stations.h"
 
@@ -19,6 +20,8 @@ WebServer server(80);
 Preferences prefs;
 
 int currentChannel = -1;
+String enabledMask;
+std::vector<int> activeList;
 bool playing = true;
 uint8_t volume = 6;
 unsigned long lastButton = 0;
@@ -32,6 +35,7 @@ void audioInfo(Audio::msg_t m) {
 
 void playChannel(int idx) {
   if (idx < 0 || idx >= TV_COUNT) return;
+  if (enabledMask.length() == TV_COUNT && enabledMask[idx] != '1') return;
   currentChannel = idx;
   playing = true;
   digitalWrite(LED_PIN, HIGH);
@@ -40,22 +44,74 @@ void playChannel(int idx) {
   audio.connecttohost(TV_URLS[idx]);
 }
 
+static void rebuildActive() {
+  activeList.clear();
+  for (int i = 0; i < TV_COUNT; i++) {
+    if (i < (int)enabledMask.length() && enabledMask[i] == '1') activeList.push_back(i);
+  }
+}
+
+static void loadEnabled() {
+  enabledMask = prefs.getString("enabled", "");
+  if (enabledMask.length() != TV_COUNT) {
+    enabledMask = "";
+    for (int i = 0; i < TV_COUNT; i++) enabledMask += '1';
+    prefs.putString("enabled", enabledMask);
+  }
+  rebuildActive();
+}
+
+static void saveEnabled() {
+  String mask = "";
+  for (int i = 0; i < TV_COUNT; i++) {
+    mask += server.hasArg("e" + String(i)) ? '1' : '0';
+  }
+  if (mask.indexOf('1') < 0) {  // 不允许全部禁用
+    mask = "";
+    for (int i = 0; i < TV_COUNT; i++) mask += '1';
+  }
+  prefs.putString("enabled", mask);
+  enabledMask = mask;
+  rebuildActive();
+  Serial.printf("Enabled channels saved: %d\n", (int)activeList.size());
+  if (activeList.size() > 0) {
+    bool currentOK = false;
+    for (int idx : activeList) if (idx == currentChannel) currentOK = true;
+    playChannel(currentOK ? currentChannel : activeList[0]);
+  }
+}
+
 void handleRoot() {
+  if (server.hasArg("save")) saveEnabled();
   if (server.hasArg("i")) playChannel(server.arg("i").toInt());
 
   String html = "<!doctype html><html><head><meta charset='utf-8'>";
   html += "<meta name='viewport' content='width=device-width'>";
   html += "<title>TV audio channels</title>";
   html += "<style>body{font-family:sans-serif;max-width:720px;margin:auto;padding:10px}"
-          "a{display:block;padding:6px;text-decoration:none;border-bottom:1px solid #ddd;color:#222}"
-          "a.cur{background:#ffe08a;font-weight:bold}</style></head><body>";
-  html += "<h2>TV audio channels (" + String(TV_COUNT) + ")</h2>";
+          ".row{display:flex;align-items:center;border-bottom:1px solid #ddd;padding:4px}"
+          ".row a{flex:1;padding:2px;text-decoration:none;color:#222}"
+          ".row.off a{color:#999;text-decoration:line-through}"
+          "a.cur{background:#ffe08a;font-weight:bold}"
+          "button{padding:8px 14px;font-size:16px}.bar{margin:12px 0}"
+          "</style></head><body>";
+  html += "<h2>TV audio channels (" + String(activeList.size()) + "/" + String(TV_COUNT) + " enabled)</h2>";
+  html += "<form method='get' action='/'>";
+  html += "<div class='bar'><button type='submit' name='save' value='1'>Save enabled list</button></div>";
   for (int i = 0; i < TV_COUNT; i++) {
+    bool on = (i < (int)enabledMask.length() && enabledMask[i] == '1');
+    html += "<div class='row";
+    if (!on) html += " off";
+    html += "'>";
+    html += "<input type='checkbox' name='e" + String(i) + "' value='1'";
+    if (on) html += " checked";
+    html += ">";
     html += "<a href='/?i=" + String(i) + "'";
     if (i == currentChannel) html += " class='cur'";
-    html += ">" + String(i) + ". " + String(TV_NAMES[i]) + "</a>";
+    html += ">" + String(i) + ". " + String(TV_NAMES[i]) + "</a></div>";
   }
-  html += "</body></html>";
+  html += "<div class='bar'><button type='submit' name='save' value='1'>Save enabled list</button></div>";
+  html += "</form></body></html>";
   server.send(200, "text/html; charset=utf-8", html);
 }
 
@@ -71,7 +127,13 @@ void handleButtons() {
     if (now - wakeStart >= 3000) {
       wakeStart = 0;
       lastButton = now;
-      playChannel((currentChannel + 1) % TV_COUNT);
+      if (activeList.size() > 0) {
+        int pos = 0;
+        for (size_t k = 0; k < activeList.size(); k++) {
+          if (activeList[k] == currentChannel) pos = (int)k;
+        }
+        playChannel(activeList[(pos + 1) % activeList.size()]);
+      }
       return;
     }
   } else {
@@ -141,7 +203,8 @@ void setup() {
 
   server.on("/", handleRoot);
   server.begin();
-  playChannel(0);
+  loadEnabled();
+  if (activeList.size() > 0) playChannel(activeList[0]);
 }
 
 void loop() {
