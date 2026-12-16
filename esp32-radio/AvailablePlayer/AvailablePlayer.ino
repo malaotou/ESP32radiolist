@@ -4,6 +4,8 @@
 #include <Preferences.h>
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
+#include <Wire.h>
+#include <U8g2lib.h>
 #include <vector>
 #include "src/Audio.h"
 #include "available_stations.h"
@@ -16,6 +18,10 @@
 #define BTN_WAKE  0
 #define BTN_VOLUP 40
 #define BTN_VOLDW 39
+
+// OLED header from the schematic: SDA=GPIO41, SCL=GPIO42, VCC=3V3, GND=GND
+#define OLED_SDA  41
+#define OLED_SCL  42
 
 // AvailableList.m3u8 is the single source of truth. It is embedded at build
 // time, and refreshed from Gitee on every boot when the network allows it.
@@ -36,7 +42,20 @@ uint8_t volume = 6;
 unsigned long lastButton = 0;
 bool refreshedAtBoot = false;
 
+// OLED: auto-detect among the panels used by Xiaozhi boards. U8G2_R2 matches
+// the board config's DISPLAY_MIRROR_X/Y = true (screen mounted flipped).
+U8G2 *oled = nullptr;
+int oledHeight = 64;
+static U8G2_SSD1306_128X64_NONAME_F_HW_I2C panelSSD1306_64(
+    U8G2_R2, U8X8_PIN_NONE, OLED_SCL, OLED_SDA);
+static U8G2_SH1106_128X64_NONAME_F_HW_I2C panelSH1106_64(
+    U8G2_R2, U8X8_PIN_NONE, OLED_SCL, OLED_SDA);
+static U8G2_SSD1306_128X32_UNIVISION_F_HW_I2C panelSSD1306_32(
+    U8G2_R2, U8X8_PIN_NONE, OLED_SCL, OLED_SDA);
+unsigned long lastDraw = 0;
+
 void playChannel(int idx);  // forward declaration (used by saveEnabled)
+void drawDisplay();
 
 void audioInfo(Audio::msg_t m) {
   if (m.msg != nullptr && m.msg[0] != '\0') {
@@ -50,6 +69,84 @@ static String trimStr(const String &s) {
   while (a <= b && isspace((unsigned char)s[a])) a++;
   while (b >= a && isspace((unsigned char)s[b])) b--;
   return s.substring(a, b + 1);
+}
+
+static uint8_t utf8Len(uint8_t c) {
+  if (c < 0x80) return 1;
+  if ((c & 0xE0) == 0xC0) return 2;
+  if ((c & 0xF0) == 0xE0) return 3;
+  return 4;
+}
+
+static void drawWrapped(const String &text, int y, int maxWidth, int lineHeight, int maxLines) {
+  int pos = 0, line = 0;
+  while (pos < text.length() && line < maxLines) {
+    String buf;
+    int next = pos;
+    while (next < text.length()) {
+      uint8_t len = utf8Len((uint8_t)text[next]);
+      if (next + len > text.length()) break;
+      String candidate = buf + text.substring(next, next + len);
+      if (buf.length() > 0 && oled->getUTF8Width(candidate.c_str()) > maxWidth) break;
+      buf = candidate;
+      next += len;
+    }
+    if (buf.length() == 0) break;
+    oled->drawUTF8(0, y + line * lineHeight, buf.c_str());
+    pos = next;
+    line++;
+  }
+}
+
+static void initDisplay() {
+  Wire.begin(OLED_SDA, OLED_SCL);
+  int panel = prefs.getInt("oledPanel", 0);  // 0=SSD1306 64, 1=SH1106 64, 2=SSD1306 32
+  bool ok = false;
+  if (panel == 1) ok = panelSH1106_64.begin();
+  else if (panel == 2) ok = panelSSD1306_32.begin();
+  else ok = panelSSD1306_64.begin();
+
+  if (!ok) {  // fall back to trying the other panels
+    if (panelSSD1306_64.begin()) { panel = 0; ok = true; }
+    else if (panelSH1106_64.begin()) { panel = 1; ok = true; }
+    else if (panelSSD1306_32.begin()) { panel = 2; ok = true; }
+  }
+  if (!ok) {
+    Serial.println("OLED: not detected on GPIO41/42");
+    return;
+  }
+  if (panel == 1) { oled = &panelSH1106_64; oledHeight = 64; }
+  else if (panel == 2) { oled = &panelSSD1306_32; oledHeight = 32; }
+  else { oled = &panelSSD1306_64; oledHeight = 64; }
+  Serial.printf("OLED detected: panel=%d height=%d\n", panel, oledHeight);
+  drawDisplay();
+}
+
+void drawDisplay() {
+  if (oled == nullptr) return;
+  oled->clearBuffer();
+  String name = (currentChannel >= 0 && currentChannel < (int)stationNames.size())
+                ? stationNames[currentChannel] : String("No station");
+  String group = (currentChannel >= 0 && currentChannel < (int)stationGroups.size())
+                 ? stationGroups[currentChannel] : String("");
+
+  if (oledHeight >= 64) {
+    oled->setFont(u8g2_font_wqy12_t_gb2312);
+    String head = group + " #" + String(currentChannel) + (playing ? "  PLAY" : "  PAUSE");
+    oled->drawUTF8(0, 11, head.c_str());
+    drawWrapped(name, 25, 124, 14, 2);
+    oled->setFont(u8g2_font_6x10_tf);
+    oled->drawUTF8(0, 52, ("VOL " + String(volume)).c_str());
+    oled->drawFrame(36, 45, 88, 8);
+    oled->drawBox(37, 46, (uint8_t)(86 * volume / 100), 6);
+  } else {
+    oled->setFont(u8g2_font_wqy12_t_gb2312);
+    drawWrapped(name, 12, 124, 12, 1);
+    oled->setFont(u8g2_font_6x10_tf);
+    oled->drawUTF8(0, 26, ("VOL " + String(volume) + (playing ? "  >" : "  ||")).c_str());
+    oled->drawBox(60, 20, (uint8_t)(60 * volume / 100), 4);
+  }
+  oled->sendBuffer();
 }
 
 static String listSignature() {
@@ -197,9 +294,17 @@ void playChannel(int idx) {
                 stationNames[idx].c_str());
   Serial.printf("URL: %s\n", stationUrls[idx].c_str());
   audio.connecttohost(stationUrls[idx].c_str());
+  drawDisplay();
 }
 
 void handleRoot() {
+  if (server.hasArg("panel")) {
+    prefs.putInt("oledPanel", server.arg("panel").toInt());
+    server.send(200, "text/html; charset=utf-8", "<h2>OLED panel saved, rebooting...</h2>");
+    delay(500);
+    ESP.restart();
+    return;
+  }
   if (server.hasArg("save")) saveEnabled();
   if (server.hasArg("i")) playChannel(server.arg("i").toInt());
 
@@ -215,7 +320,7 @@ void handleRoot() {
           "button{padding:8px 14px;font-size:16px}.bar{margin:12px 0}"
           ".note{color:#666;font-size:13px}</style></head><body>";
   html += "<h2>Available channels (" + String(activeList.size()) + "/" +
-          String(stationUrls.size()) + " enabled)</h2>";
+          String(stationUrls.size()) + " enabled) - VOL " + String(volume) + "/100</h2>";
   html += "<div class='note'>Source: " + String(refreshedAtBoot ? "Gitee (boot refresh)" : "embedded list") +
           ". Edit checkboxes then save; disabled channels are skipped.</div>";
   html += "<form method='get' action='/'>";
@@ -239,7 +344,12 @@ void handleRoot() {
     html += ">" + String(i) + ". " + stationNames[i] + "</a></div>";
   }
   html += "<div class='bar'><button type='submit' name='save' value='1'>Save enabled list</button></div>";
-  html += "</form></body></html>";
+  html += "</form>";
+  html += "<div class='note'>OLED panel (only if display looks wrong): "
+          "<a href='/?panel=0'>SSD1306 128x64</a> | "
+          "<a href='/?panel=1'>SH1106 128x64</a> | "
+          "<a href='/?panel=2'>SSD1306 128x32</a></div>";
+  html += "</body></html>";
   server.send(200, "text/html; charset=utf-8", html);
 }
 
@@ -275,18 +385,21 @@ void handleButtons() {
     audio.pauseResume();
     digitalWrite(LED_PIN, playing ? HIGH : LOW);
     Serial.println(playing ? "PLAY" : "PAUSE");
+    drawDisplay();
   } else if (up) {
     lastButton = now;
-    if (volume < 21) volume++;
+    if (volume < 95) volume += 5; else volume = 100;
     audio.setVolume(volume);
     prefs.putUChar("vol", volume);
     Serial.printf("Volume %u\n", volume);
+    drawDisplay();
   } else if (down) {
     lastButton = now;
-    if (volume > 0) volume--;
+    if (volume > 5) volume -= 5; else volume = 0;
     audio.setVolume(volume);
     prefs.putUChar("vol", volume);
     Serial.printf("Volume %u\n", volume);
+    drawDisplay();
   }
 }
 
@@ -299,8 +412,14 @@ void setup() {
   pinMode(BTN_VOLDW, INPUT_PULLUP);
 
   prefs.begin("radio", false);
-  volume = prefs.getUChar("vol", 6);
-  if (volume > 21) volume = 6;
+  volume = prefs.getUChar("vol", 50);
+  // Migrate the old 0..21 volume scale to 0..100 once.
+  if (prefs.getUChar("volScale", 0) != 100) {
+    volume = (uint8_t)((uint16_t)volume * 100 / 21);
+    prefs.putUChar("volScale", 100);
+    prefs.putUChar("vol", volume);
+  }
+  if (volume > 100) volume = 100;
 
   String ssid = prefs.getString("ssid", "");
   String pass = prefs.getString("pass", "");
@@ -330,16 +449,21 @@ void setup() {
 
   Audio::audio_info_callback = audioInfo;
   audio.setPinout(I2S_BCLK, I2S_LRCK, I2S_DOUT);
-  audio.setVolumeSteps(21);
+  audio.setVolumeSteps(100);
   audio.setVolume(volume);
 
   server.on("/", handleRoot);
   server.begin();
   if (activeList.size() > 0) playChannel(activeList[0]);
+  initDisplay();
 }
 
 void loop() {
   audio.loop();
   handleButtons();
   server.handleClient();
+  if (millis() - lastDraw > 2000) {
+    lastDraw = millis();
+    drawDisplay();
+  }
 }
