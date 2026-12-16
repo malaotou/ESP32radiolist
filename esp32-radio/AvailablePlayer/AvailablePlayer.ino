@@ -61,6 +61,28 @@ unsigned long scrollPauseUntil = 0;
 void playChannel(int idx);  // forward declaration (used by saveEnabled)
 void drawDisplay();
 
+// The 24px GB fonts are sparse subsets (a few hundred glyphs each).
+// getUTF8Width() returns a nonzero default width even for a missing glyph, so
+// it cannot be used to test glyph availability. u8g2_IsGlyph() checks the real
+// font table and avoids rendering a wrong character (e.g. 录 -> 哒).
+static const uint8_t *fontForCodepoint(uint16_t cp) {
+  static const uint8_t *const large[] = {
+    u8g2_font_gb24st_t_1, u8g2_font_gb24st_t_2, u8g2_font_gb24st_t_3
+  };
+  for (uint8_t i = 0; i < 3; i++) {
+    oled->setFont(large[i]);
+    if (u8g2_IsGlyph(oled->getU8g2(), cp)) return large[i];
+  }
+  // Full GB2312 coverage, but only 16px tall.
+  oled->setFont(u8g2_font_wqy16_t_gb2312);
+  return u8g2_font_wqy16_t_gb2312;
+}
+
+// Keep the smaller fallback characters vertically centred in the 24px line.
+static int fontBaseline(const uint8_t *font, int lineBaseline) {
+  return font == u8g2_font_wqy16_t_gb2312 ? lineBaseline + 4 : lineBaseline;
+}
+
 void audioInfo(Audio::msg_t m) {
   if (m.msg != nullptr && m.msg[0] != '\0') {
     Serial.print("[audio] ");
@@ -80,6 +102,19 @@ static uint8_t utf8Len(uint8_t c) {
   if ((c & 0xE0) == 0xC0) return 2;
   if ((c & 0xF0) == 0xE0) return 3;
   return 4;
+}
+
+// Decode the first UTF-8 character in ch into its Unicode code point.
+static uint16_t utf8Codepoint(const String &ch) {
+  if (ch.length() == 0) return 0;
+  uint8_t c0 = (uint8_t)ch[0];
+  if (c0 < 0x80) return c0;
+  if (ch.length() >= 2 && (c0 & 0xE0) == 0xC0)
+    return (uint16_t)(((c0 & 0x1F) << 6) | ((uint8_t)ch[1] & 0x3F));
+  if (ch.length() >= 3 && (c0 & 0xF0) == 0xE0)
+    return (uint16_t)(((c0 & 0x0F) << 12) | (((uint8_t)ch[1] & 0x3F) << 6) |
+                      ((uint8_t)ch[2] & 0x3F));
+  return 0xFFFD;  // characters outside the BMP are not in these fonts
 }
 
 static void drawWrapped(const String &text, int y, int maxWidth, int lineHeight, int maxLines) {
@@ -138,18 +173,18 @@ void drawDisplay() {
   String name = (currentChannel >= 0 && currentChannel < (int)stationNames.size())
                 ? stationNames[currentChannel] : String("No station");
 
-  // Name only. Mix a large ASCII font (CCTV/digits) with a full GB2312
-  // Chinese font so station names render completely instead of as boxes.
+  // Station name only. Prefer the large 24px glyphs; characters missing from
+  // those sparse subsets use the full-coverage 16px GB2312 font instead.
   // This board has a physically 128x32 panel, so use the full 32px height.
   if (oledHeight >= 64) {
     int x = 0, lineY = 42;
     for (int i = 0; i < name.length();) {
       uint8_t len = utf8Len((uint8_t)name[i]);
       String ch = name.substring(i, i + len);
-      oled->setFont(len == 1 ? u8g2_font_gb24st_t_1 : u8g2_font_wqy16_t_gb2312);
+      const uint8_t *font = fontForCodepoint(utf8Codepoint(ch));
       int w = oled->getUTF8Width(ch.c_str());
       if (x + w > 128 && x > 0) { x = 0; lineY -= 26; }
-      oled->drawUTF8(x, lineY, ch.c_str());
+      oled->drawUTF8(x, fontBaseline(font, lineY), ch.c_str());
       x += w;
       i += len;
     }
@@ -159,18 +194,7 @@ void drawDisplay() {
     for (int i = 0; i < name.length();) {
       uint8_t len = utf8Len((uint8_t)name[i]);
       String ch = name.substring(i, i + len);
-      if (len == 1) {
-        oled->setFont(u8g2_font_gb24st_t_1);
-      } else {
-        const uint8_t *fonts[] = {u8g2_font_gb24st_t_1, u8g2_font_gb24st_t_2,
-                                  u8g2_font_gb24st_t_3};
-        oled->setFont(u8g2_font_wqy16_t_gb2312);
-        for (const uint8_t *f : fonts) {
-          oled->setFont(f);
-          if (oled->getUTF8Width(ch.c_str()) > 0) break;
-          oled->setFont(u8g2_font_wqy16_t_gb2312);
-        }
-      }
+      fontForCodepoint(utf8Codepoint(ch));  // select font before measuring
       nameWidth += oled->getUTF8Width(ch.c_str());
       i += len;
     }
@@ -179,24 +203,14 @@ void drawDisplay() {
     for (int i = 0; i < name.length();) {
       uint8_t len = utf8Len((uint8_t)name[i]);
       String ch = name.substring(i, i + len);
-      if (len == 1) {
-        oled->setFont(u8g2_font_gb24st_t_1);
-      } else {
-        const uint8_t *fonts[] = {u8g2_font_gb24st_t_1, u8g2_font_gb24st_t_2,
-                                  u8g2_font_gb24st_t_3};
-        oled->setFont(u8g2_font_wqy16_t_gb2312);
-        for (const uint8_t *f : fonts) {
-          oled->setFont(f);
-          if (oled->getUTF8Width(ch.c_str()) > 0) break;
-          oled->setFont(u8g2_font_wqy16_t_gb2312);
-        }
-      }
+      const uint8_t *font = fontForCodepoint(utf8Codepoint(ch));
       int w = oled->getUTF8Width(ch.c_str());
-      if (x >= -w && x < 128) oled->drawUTF8(x, 27, ch.c_str());
+      int y = fontBaseline(font, 27);
+      if (x >= -w && x < 128) oled->drawUTF8(x, y, ch.c_str());
       if (nameWidth > 128 && x + w >= 128) {
         // wrap-around copy so scrolling is seamless
-        if (x - nameWidth - 8 >= -w && x - nameWidth - 8 < 128)
-          oled->drawUTF8(x - nameWidth - 8, 27, ch.c_str());
+        int wrapX = x - nameWidth - 8;
+        if (wrapX >= -w && wrapX < 128) oled->drawUTF8(wrapX, y, ch.c_str());
       }
       x += w;
       i += len;
