@@ -320,6 +320,9 @@ void playChannel(int idx) {
   if (idx < 0 || idx >= (int)stationUrls.size()) return;
   if (enabledMask.length() == stationUrls.size() && enabledMask[idx] != '1') return;
   currentChannel = idx;
+  // Remember this station so a reboot / power loss resumes from it.
+  prefs.putInt("curCh", idx);
+  prefs.putString("curChSig", enabledSig);
   playing = true;
   digitalWrite(LED_PIN, HIGH);
   Serial.printf("Channel %d [%s]: %s\n", idx,
@@ -487,7 +490,22 @@ void setup() {
 
   server.on("/", handleRoot);
   server.begin();
-  if (activeList.size() > 0) playChannel(activeList[0]);
+  if (activeList.size() > 0) {
+    // Resume the station that was playing before reboot / power loss, as long
+    // as the list has not changed and that channel is still enabled.
+    int saved = prefs.getInt("curCh", -1);
+    String savedSig = prefs.getString("curChSig", "");
+    bool usable = saved >= 0 && saved < (int)stationUrls.size() &&
+                  savedSig == enabledSig && enabledMask.length() == stationUrls.size() &&
+                  enabledMask[saved] == '1';
+    if (usable) {
+      Serial.printf("Resuming saved channel %d\n", saved);
+      playChannel(saved);
+    } else {
+      Serial.println("No usable saved channel; starting first enabled channel");
+      playChannel(activeList[0]);
+    }
+  }
   initDisplay();
 }
 
