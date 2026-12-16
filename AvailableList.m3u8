@@ -7,16 +7,6 @@ https://piccpndali.v.myalicdn.com/audio/cctv1_2.m3u8
 https://piccpndali.v.myalicdn.com/audio/cctv2_2.m3u8
 #EXTINF:-1 ,CCTV3综艺
 https://piccpndali.v.myalicdn.com/audio/cctv3_2.m3u8
-#EXTINF:-1 ,CCTV4国际
-https://piccpndali.v.myalicdn.com/audio/cctv4_2.m3u8
-#EXTINF:-1 ,CCTV-4国际美洲
-https://piccpndali.v.myalicdn.com/audio/cctvamerica_2.m3u8
-#EXTINF:-1 ,CCTV-4国际欧洲
-https://piccpndali.v.myalicdn.com/audio/cctveurope_2.m3u8
-#EXTINF:-1 ,CCTV5体育
-https://piccpndali.v.myalicdn.com/audio/cctv5_2.m3u8
-#EXTINF:-1 ,CCTV-5+体育赛事
-https://piccpndali.v.myalicdn.com/audio/cctv5plus_2.m3u8
 #EXTINF:-1 ,CCTV6电影
 https://piccpndali.v.myalicdn.com/audio/cctv6_2.m3u8
 #EXTINF:-1 ,CCTV7国防军事
@@ -36,18 +26,8 @@ https://piccpndali.v.myalicdn.com/audio/cctv13_2.m3u8
 #EXTINF:-1 ,CCTV14少儿
 https://piccpndks.v.kcdnvip.com/audio/cctv14_2/index.m3u8
 #EXTINF:-1 ,CCTV15音乐
-https://piccpndks.v.kcdnvip.com/audio/cctv15_2/index.m3u8
-#EXTINF:-1 ,CCTV16奥林匹克
 https://piccpndks.v.kcdnvip.com/audio/cctv16_2/index.m3u8
 #EXTINF:-1 ,CCTV17农业农村
-https://piccpndks.v.kcdnvip.com/audio/cctv17_2/index.m3u8
-#EXTINF:-1 ,CETV-1
-https://piccpndali.v.myalicdn.com/audio/cetv1_2.m3u8
-#EXTINF:-1 ,CETV-2
-https://piccpndali.v.myalicdn.com/audio/cetv2_2.m3u8
-#EXTINF:-1 ,CETV-3
-https://piccpndali.v.myalicdn.com/audio/cetv3_2.m3u8
-#EXTINF:-1 ,CETV-4
 https://piccpndali.v.myalicdn.com/audio/cetv4_2.m3u8
 #EXTINF:-1 ,北京卫视
 https://piccpndali.v.myalicdn.com/audio/btv1_2.m3u8
@@ -111,8 +91,6 @@ http://ngcdn001.cnr.cn/live/zgzs/index.m3u8
 #EXTINF:-1 ,CNR 经济之声 (Opt-2)
 http://ngcdn002.cnr.cn/live/jjzs/index.m3u8
 #EXTINF:-1 ,CRI NEWS Plus AM846
-http://sk.cri.cn/am846.m3u8
-#EXTINF:-1 ,CRI 中文环球广播 (Opt-2)
 http://sk.cri.cn/hyhq.m3u8
 #EXTINF:-1 ,CRI 南海之声 (Opt-2)
 http://sk.cri.cn/nhzs.m3u8
