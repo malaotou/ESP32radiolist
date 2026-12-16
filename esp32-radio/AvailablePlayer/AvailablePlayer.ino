@@ -10,6 +10,7 @@
 #include <vector>
 #include "src/Audio.h"
 #include "available_stations.h"
+#include "oled_glyphs.h"
 
 // ESP32-S3 Xiaozhi board pinout
 #define I2S_BCLK  15
@@ -61,26 +62,46 @@ unsigned long scrollPauseUntil = 0;
 void playChannel(int idx);  // forward declaration (used by saveEnabled)
 void drawDisplay();
 
-// The 24px GB fonts are sparse subsets (a few hundred glyphs each).
-// getUTF8Width() returns a nonzero default width even for a missing glyph, so
-// it cannot be used to test glyph availability. u8g2_IsGlyph() checks the real
-// font table and avoids rendering a wrong character (e.g. 录 -> 哒).
-static const uint8_t *fontForCodepoint(uint16_t cp) {
-  static const uint8_t *const large[] = {
-    u8g2_font_gb24st_t_1, u8g2_font_gb24st_t_2, u8g2_font_gb24st_t_3
-  };
-  for (uint8_t i = 0; i < 3; i++) {
-    oled->setFont(large[i]);
-    if (u8g2_IsGlyph(oled->getU8g2(), cp)) return large[i];
+static uint8_t utf8Len(uint8_t c);
+static uint16_t utf8Codepoint(const String &ch);
+
+// OLED_GLYPH_* is generated from every character in AvailableList.m3u8, so
+// Chinese names are always drawn with the correct 20px glyph at one size.
+static int glyphIndex(uint16_t cp) {
+  for (int i = 0; i < OLED_GLYPH_COUNT; i++) {
+    if (OLED_GLYPH_CPS[i] == cp) return i;
   }
-  // Full GB2312 coverage, but only 16px tall.
-  oled->setFont(u8g2_font_wqy16_t_gb2312);
-  return u8g2_font_wqy16_t_gb2312;
+  return -1;
 }
 
-// Keep the smaller fallback characters vertically centred in the 24px line.
-static int fontBaseline(const uint8_t *font, int lineBaseline) {
-  return font == u8g2_font_wqy16_t_gb2312 ? lineBaseline + 4 : lineBaseline;
+static int glyphStringWidth(const String &text, int &count) {
+  int w = 0;
+  count = 0;
+  for (int i = 0; i < text.length();) {
+    uint8_t len = utf8Len((uint8_t)text[i]);
+    String ch = text.substring(i, i + len);
+    int gi = glyphIndex(utf8Codepoint(ch));
+    if (gi < 0) gi = glyphIndex('?');
+    if (gi >= 0) w += OLED_GLYPH_ADV[gi];
+    count++;
+    i += len;
+  }
+  return w;
+}
+
+static void drawGlyphString(const String &text, int x, int y) {
+  for (int i = 0; i < text.length();) {
+    uint8_t len = utf8Len((uint8_t)text[i]);
+    String ch = text.substring(i, i + len);
+    int gi = glyphIndex(utf8Codepoint(ch));
+    if (gi < 0) gi = glyphIndex('?');
+    if (gi >= 0) {
+      // U8g2 drawBitmap takes the byte count per row, not the pixel width.
+      oled->drawBitmap(x, y, OLED_GLYPH_ROW_BYTES, OLED_GLYPH_H, OLED_GLYPH_BITS[gi]);
+      x += OLED_GLYPH_ADV[gi];
+    }
+    i += len;
+  }
 }
 
 void audioInfo(Audio::msg_t m) {
@@ -173,49 +194,14 @@ void drawDisplay() {
   String name = (currentChannel >= 0 && currentChannel < (int)stationNames.size())
                 ? stationNames[currentChannel] : String("No station");
 
-  // Station name only. Prefer the large 24px glyphs; characters missing from
-  // those sparse subsets use the full-coverage 16px GB2312 font instead.
-  // This board has a physically 128x32 panel, so use the full 32px height.
-  if (oledHeight >= 64) {
-    int x = 0, lineY = 42;
-    for (int i = 0; i < name.length();) {
-      uint8_t len = utf8Len((uint8_t)name[i]);
-      String ch = name.substring(i, i + len);
-      const uint8_t *font = fontForCodepoint(utf8Codepoint(ch));
-      int w = oled->getUTF8Width(ch.c_str());
-      if (x + w > 128 && x > 0) { x = 0; lineY -= 26; }
-      oled->drawUTF8(x, fontBaseline(font, lineY), ch.c_str());
-      x += w;
-      i += len;
-    }
-  } else {
-    // 128x32: one big line, scroll horizontally if the name is too long.
-    nameWidth = 0;
-    for (int i = 0; i < name.length();) {
-      uint8_t len = utf8Len((uint8_t)name[i]);
-      String ch = name.substring(i, i + len);
-      fontForCodepoint(utf8Codepoint(ch));  // select font before measuring
-      nameWidth += oled->getUTF8Width(ch.c_str());
-      i += len;
-    }
-    int x0 = nameWidth <= 128 ? (128 - nameWidth) / 2 : -scrollOffset;
-    int x = x0;
-    for (int i = 0; i < name.length();) {
-      uint8_t len = utf8Len((uint8_t)name[i]);
-      String ch = name.substring(i, i + len);
-      const uint8_t *font = fontForCodepoint(utf8Codepoint(ch));
-      int w = oled->getUTF8Width(ch.c_str());
-      int y = fontBaseline(font, 27);
-      if (x >= -w && x < 128) oled->drawUTF8(x, y, ch.c_str());
-      if (nameWidth > 128 && x + w >= 128) {
-        // wrap-around copy so scrolling is seamless
-        int wrapX = x - nameWidth - 8;
-        if (wrapX >= -w && wrapX < 128) oled->drawUTF8(wrapX, y, ch.c_str());
-      }
-      x += w;
-      i += len;
-    }
-  }
+  // Every glyph comes from oled_glyphs.h: one consistent 20px size, correct
+  // Chinese shapes, horizontal scrolling for long names.
+  int charCount = 0;
+  nameWidth = glyphStringWidth(name, charCount);
+  int y = (oledHeight - OLED_GLYPH_H) / 2;
+  int x0 = nameWidth <= 128 ? (128 - nameWidth) / 2 : -scrollOffset;
+  drawGlyphString(name, x0, y);
+  if (nameWidth > 128) drawGlyphString(name, x0 + nameWidth + 8, y);
   oled->sendBuffer();
 }
 
