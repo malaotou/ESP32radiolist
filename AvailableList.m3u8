@@ -7,6 +7,16 @@ https://piccpndali.v.myalicdn.com/audio/cctv1_2.m3u8
 https://piccpndali.v.myalicdn.com/audio/cctv2_2.m3u8
 #EXTINF:-1 ,CCTV3综艺
 https://piccpndali.v.myalicdn.com/audio/cctv3_2.m3u8
+#EXTINF:-1 ,CCTV4国际
+https://piccpndali.v.myalicdn.com/audio/cctv4_2.m3u8
+#EXTINF:-1 ,CCTV-4国际美洲
+https://piccpndali.v.myalicdn.com/audio/cctvamerica_2.m3u8
+#EXTINF:-1 ,CCTV-4国际欧洲
+https://piccpndali.v.myalicdn.com/audio/cctveurope_2.m3u8
+#EXTINF:-1 ,CCTV5体育
+https://piccpndali.v.myalicdn.com/audio/cctv5_2.m3u8
+#EXTINF:-1 ,CCTV-5+体育赛事
+https://piccpndali.v.myalicdn.com/audio/cctv5plus_2.m3u8
 #EXTINF:-1 ,CCTV6电影
 https://piccpndali.v.myalicdn.com/audio/cctv6_2.m3u8
 #EXTINF:-1 ,CCTV7国防军事
@@ -26,8 +36,18 @@ https://piccpndali.v.myalicdn.com/audio/cctv13_2.m3u8
 #EXTINF:-1 ,CCTV14少儿
 https://piccpndks.v.kcdnvip.com/audio/cctv14_2/index.m3u8
 #EXTINF:-1 ,CCTV15音乐
+https://piccpndks.v.kcdnvip.com/audio/cctv15_2/index.m3u8
+#EXTINF:-1 ,CCTV16奥林匹克
 https://piccpndks.v.kcdnvip.com/audio/cctv16_2/index.m3u8
 #EXTINF:-1 ,CCTV17农业农村
+https://piccpndks.v.kcdnvip.com/audio/cctv17_2/index.m3u8
+#EXTINF:-1 ,CETV-1
+https://piccpndali.v.myalicdn.com/audio/cetv1_2.m3u8
+#EXTINF:-1 ,CETV-2
+https://piccpndali.v.myalicdn.com/audio/cetv2_2.m3u8
+#EXTINF:-1 ,CETV-3
+https://piccpndali.v.myalicdn.com/audio/cetv3_2.m3u8
+#EXTINF:-1 ,CETV-4
 https://piccpndali.v.myalicdn.com/audio/cetv4_2.m3u8
 #EXTINF:-1 ,北京卫视
 https://piccpndali.v.myalicdn.com/audio/btv1_2.m3u8
@@ -91,6 +111,8 @@ http://ngcdn001.cnr.cn/live/zgzs/index.m3u8
 #EXTINF:-1 ,CNR 经济之声 (Opt-2)
 http://ngcdn002.cnr.cn/live/jjzs/index.m3u8
 #EXTINF:-1 ,CRI NEWS Plus AM846
+http://sk.cri.cn/am846.m3u8
+#EXTINF:-1 ,CRI 中文环球广播 (Opt-2)
 http://sk.cri.cn/hyhq.m3u8
 #EXTINF:-1 ,CRI 南海之声 (Opt-2)
 http://sk.cri.cn/nhzs.m3u8
@@ -298,10 +320,6 @@ http://ls.qingting.fm/live/1753.m3u8
 http://ls.qingting.fm/live/1756.m3u8
 #EXTINF:-1 ,广西音乐台 FM95.0
 http://ls.qingting.fm/live/4875.m3u8
-#EXTINF:-1 ,惠州新闻综合广播 FM100
-http://ls.qingting.fm/live/5016.m3u8
-#EXTINF:-1 ,惠州音乐广播 FM90.7
-http://ls.qingting.fm/live/2212959.m3u8
 #EXTINF:-1 ,拉萨人民广播电台 FM91.4
 http://ls.qingting.fm/live/3244137.m3u8
 #EXTINF:-1 ,新疆交通广播 FM94.9 (Opt-2)
@@ -440,16 +458,10 @@ http://ls.qingting.fm/live/3400408.m3u8
 http://ls.qingting.fm/live/3400403.m3u8
 #EXTINF:-1 ,西安交通广播 FM104.3 (Opt-1)
 http://ls.qingting.fm/live/1611.m3u8
-#EXTINF:-1 ,西安交通广播 FM104.3 (Opt-2)
-http://stream3.xiancity.cn/5/sd/live.m3u8
 #EXTINF:-1 ,西安新闻广播 FM95.0 (Opt-1)
 http://ls.qingting.fm/live/1610.m3u8
-#EXTINF:-1 ,西安新闻广播 FM95.0 (Opt-2)
-http://stream3.xiancity.cn/1/sd/live.m3u8
 #EXTINF:-1 ,西安音乐广播 FM93.1 (Opt-1)
 http://ls.qingting.fm/live/1612.m3u8
-#EXTINF:-1 ,西安音乐广播 FM93.1 (Opt-2)
-http://stream3.xiancity.cn/4/sd/live.m3u8
 #EXTINF:-1 ,贵州电台交通广播 FM95.2
 http://ls.qingting.fm/live/23927.m3u8
 #EXTINF:-1 ,郑州新闻广播 FM98.6
@@ -542,6 +554,8 @@ http://ice.digitalradiohk.net:8000/drhk
 http://22903.live.streamtheworld.com:3690/GOLD905_PREM.aac
 #EXTINF:-1 ,Hao FM
 http://playerservices.streamtheworld.com/api/livestream-redirect/HAO_963.mp3
+#EXTINF:-1 ,Class FM
+http://22393.live.streamtheworld.com/CLASS95.mp3
 #EXTINF:-1 ,Power FM
 https://crystalout.surfernetwork.com:8001/KVSP_MP3
 #EXTINF:-1 ,Capital FM
