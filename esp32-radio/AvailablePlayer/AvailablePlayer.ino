@@ -158,7 +158,7 @@ void drawDisplay() {
     for (int i = 0; i < name.length();) {
       uint8_t len = utf8Len((uint8_t)name[i]);
       String ch = name.substring(i, i + len);
-      oled->setFont(len == 1 ? u8g2_font_fub20_tf : u8g2_font_wqy16_t_gb2312);
+      oled->setFont(u8g2_font_wqy16_t_gb2312);
       nameWidth += oled->getUTF8Width(ch.c_str());
       i += len;
     }
@@ -167,7 +167,7 @@ void drawDisplay() {
     for (int i = 0; i < name.length();) {
       uint8_t len = utf8Len((uint8_t)name[i]);
       String ch = name.substring(i, i + len);
-      oled->setFont(len == 1 ? u8g2_font_fub20_tf : u8g2_font_wqy16_t_gb2312);
+      oled->setFont(u8g2_font_wqy16_t_gb2312);
       int w = oled->getUTF8Width(ch.c_str());
       if (x >= -w && x < 128) oled->drawUTF8(x, 27, ch.c_str());
       if (nameWidth > 128 && x + w >= 128) {
