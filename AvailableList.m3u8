@@ -154,8 +154,6 @@ http://ls.qingting.fm/live/647.m3u8
 http://live.xmcdn.com/live/132/64.m3u8
 #EXTINF:-1 ,重庆都市广播 FM93.8
 http://ls.qingting.fm/live/1502.m3u8
-#EXTINF:-1 ,万盛旅游交通广播 FM92.2
-http://ls.qingting.fm/live/5359760.m3u8
 #EXTINF:-1 ,万州综合广播
 http://live.xmcdn.com/live/1678/64.m3u8
 #EXTINF:-1 ,万州交通广播
@@ -254,10 +252,6 @@ http://ls.qingting.fm/live/80793.m3u8?aac
 http://ls.qingting.fm/live/2216385.m3u8
 #EXTINF:-1 ,南通新闻广播 FM97.0
 http://ls.qingting.fm/live/1611381.m3u8
-#EXTINF:-1 ,呼和浩特交通广播 FM107.4
-http://ls.qingting.fm/live/2218715.m3u8
-#EXTINF:-1 ,呼和浩特新闻综合广播 FM92.9
-http://ls.qingting.fm/live/2218711.m3u8
 #EXTINF:-1 ,咸阳城市之声 FM100.7
 http://ls.qingting.fm/live/3559664.m3u8
 #EXTINF:-1 ,四川新闻综合广播 FM98.1
@@ -320,6 +314,10 @@ http://ls.qingting.fm/live/1753.m3u8
 http://ls.qingting.fm/live/1756.m3u8
 #EXTINF:-1 ,广西音乐台 FM95.0
 http://ls.qingting.fm/live/4875.m3u8
+#EXTINF:-1 ,惠州新闻综合广播 FM100
+http://ls.qingting.fm/live/5016.m3u8
+#EXTINF:-1 ,惠州音乐广播 FM90.7
+http://ls.qingting.fm/live/2212959.m3u8
 #EXTINF:-1 ,拉萨人民广播电台 FM91.4
 http://ls.qingting.fm/live/3244137.m3u8
 #EXTINF:-1 ,新疆交通广播 FM94.9 (Opt-2)
