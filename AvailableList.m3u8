@@ -200,8 +200,6 @@ http://ls.qingting.fm/live/1259.m3u8
 http://live.xmcdn.com/live/74/64.m3u8
 #EXTINF:-1 ,广东音乐之声 FM99.3
 http://ls.qingting.fm/live/1260.m3u8
-#EXTINF:-1 ,广东城市之声SunFM爱车 FM103.6
-http://ls.qingting.fm/live/469.m3u8
 #EXTINF:-1 ,广东南方生活广播 FM93.6
 http://live.xmcdn.com/live/249/64.m3u8
 #EXTINF:-1 ,广东南方生活广播 FM93.6
@@ -256,6 +254,8 @@ http://ls.qingting.fm/live/80793.m3u8?aac
 http://ls.qingting.fm/live/2216385.m3u8
 #EXTINF:-1 ,南通新闻广播 FM97.0
 http://ls.qingting.fm/live/1611381.m3u8
+#EXTINF:-1 ,呼和浩特交通广播 FM107.4
+http://ls.qingting.fm/live/2218715.m3u8
 #EXTINF:-1 ,呼和浩特新闻综合广播 FM92.9
 http://ls.qingting.fm/live/2218711.m3u8
 #EXTINF:-1 ,咸阳城市之声 FM100.7
@@ -508,8 +508,6 @@ http://ls.qingting.fm/live/4873.m3u8
 http://ls.qingting.fm/live/5009.m3u8
 #EXTINF:-1 ,青海经济广播 FM07.5
 http://ls.qingting.fm/live/5008.m3u8
-#EXTINF:-1 ,鹤壁交通音乐广播 FM93.5
-http://ls.qingting.fm/live/3032681.m3u8
 #EXTINF:-1 ,鹤山电台104.7
 http://ls.qingting.fm/live/1286.m3u8
 #EXTINF:-1 ,黔西南金州之声 FM107.9
