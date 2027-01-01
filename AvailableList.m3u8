@@ -250,10 +250,6 @@ http://ls.qingting.fm/live/2227017.m3u8
 http://ls.qingting.fm/live/3702178.m3u8
 #EXTINF:-1 ,南寧交通音乐广播 FM107.4
 http://ls.qingting.fm/live/80793.m3u8?aac
-#EXTINF:-1 ,南通交通广播 FM92.9
-http://ls.qingting.fm/live/2216385.m3u8
-#EXTINF:-1 ,南通新闻广播 FM97.0
-http://ls.qingting.fm/live/1611381.m3u8
 #EXTINF:-1 ,呼和浩特交通广播 FM107.4
 http://ls.qingting.fm/live/2218715.m3u8
 #EXTINF:-1 ,呼和浩特新闻综合广播 FM92.9
@@ -348,8 +344,6 @@ http://ls.qingting.fm/live/1937.m3u8
 http://ls.qingting.fm/live/1934.m3u8
 #EXTINF:-1 ,梅州新闻广播 FM94.8
 http://ls.qingting.fm/live/24173.m3u8
-#EXTINF:-1 ,楚天交通广播 FM92.7
-http://ls.qingting.fm/live/1291.m3u8
 #EXTINF:-1 ,江苏交通广播 FM101.1
 http://ls.qingting.fm/live/4054.m3u8
 #EXTINF:-1 ,江苏健康广播 AM846
@@ -508,6 +502,8 @@ http://ls.qingting.fm/live/4873.m3u8
 http://ls.qingting.fm/live/5009.m3u8
 #EXTINF:-1 ,青海经济广播 FM07.5
 http://ls.qingting.fm/live/5008.m3u8
+#EXTINF:-1 ,鹤壁交通音乐广播 FM93.5
+http://ls.qingting.fm/live/3032681.m3u8
 #EXTINF:-1 ,鹤山电台104.7
 http://ls.qingting.fm/live/1286.m3u8
 #EXTINF:-1 ,黔西南金州之声 FM107.9
@@ -558,8 +554,6 @@ http://22903.live.streamtheworld.com:3690/GOLD905_PREM.aac
 http://playerservices.streamtheworld.com/api/livestream-redirect/HAO_963.mp3
 #EXTINF:-1 ,Class FM
 http://22393.live.streamtheworld.com/CLASS95.mp3
-#EXTINF:-1 ,Power FM
-https://crystalout.surfernetwork.com:8001/KVSP_MP3
 #EXTINF:-1 ,Capital FM
 http://22893.live.streamtheworld.com:3690/CAPITAL958FMAAC.aac
 #EXTINF:-1 ,CNA938
